@@ -1,0 +1,20 @@
+{
+  "name": "todo-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Personal to-do list app (single-file, no build step)",
+  "scripts": {
+    "lint:js": "eslint index.html",
+    "lint:css": "stylelint index.html",
+    "lint": "npm run lint:js && npm run lint:css"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.8.1",
+    "eslint-plugin-html": "^8.1.4",
+    "postcss-html": "^2.0.0",
+    "stylelint": "^17.14.1",
+    "stylelint-config-recommended": "^18.0.0"
+  }
+}

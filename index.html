@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>할 일 관리</title>
+<style>
+  :root {
+    --bg: #f3f5f4;
+    --surface: #ffffff;
+    --surface-sunken: #eaeeec;
+    --text: #1f2624;
+    --text-muted: #66726f;
+    --border: #dde3e0;
+    --border-strong: #c3cbc8;
+    --accent: #3d6b5c;
+    --accent-hover: #315a4d;
+    --accent-soft: #e3ede9;
+    --accent-contrast: #ffffff;
+    --danger: #a13e33;
+
+    --cat-work: #3d6b8a;
+    --cat-work-bg: #e5eef3;
+    --cat-personal: #7a5a8a;
+    --cat-personal-bg: #efe7f3;
+    --cat-other: #8a7a3d;
+    --cat-other-bg: #f3efe0;
+
+    --font-body: -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", Consolas, "Liberation Mono", monospace;
+
+    --shadow-sm: 0 1px 2px rgba(20, 30, 27, 0.06);
+    --radius: 10px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15191a;
+      --surface: #1e2422;
+      --surface-sunken: #141817;
+      --text: #e7ece9;
+      --text-muted: #93a09c;
+      --border: #2b332f;
+      --border-strong: #3a443f;
+      --accent: #5fa98c;
+      --accent-hover: #6fbc9d;
+      --accent-soft: #1e332c;
+      --accent-contrast: #0e1413;
+      --danger: #e0847a;
+
+      --cat-work: #7fb1d6;
+      --cat-work-bg: #1c2a35;
+      --cat-personal: #c39fd6;
+      --cat-personal-bg: #2a2032;
+      --cat-other: #d6c37f;
+      --cat-other-bg: #2f2a1c;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: clamp(24px, 6vw, 48px) clamp(16px, 4vw, 24px) 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    margin-bottom: 28px;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 0 0 4px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  section {
+    margin-bottom: 20px;
+  }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: 14px;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  .todo-title:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* 저장 오류 안내 */
+  #storage-error {
+    background: var(--cat-other-bg);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  #storage-error[hidden] {
+    display: none;
+  }
+
+  /* 진행률 요약 영역 */
+  #progress-summary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  #progress-text {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    margin: 0 0 10px;
+  }
+
+  #progress-text strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  #progress-bar-track {
+    background: var(--surface-sunken);
+    border-radius: 999px;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  #progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+
+  /* 카테고리 필터 탭 */
+  #category-filter {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--surface-sunken);
+    border-radius: var(--radius);
+    padding: 4px;
+  }
+
+  #category-filter button {
+    flex: 1;
+    padding: 7px 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  #category-filter button:hover {
+    color: var(--text);
+  }
+
+  #category-filter button.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* 입력창 */
+  #todo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .form-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  #todo-title-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text);
+  }
+
+  #todo-title-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  #category-hint {
+    margin: 0;
+    padding: 0 2px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  #category-hint[hidden] {
+    display: none;
+  }
+
+  #todo-category-select,
+  #todo-due-input {
+    flex: none;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  #todo-due-input,
+  .edit-due-input {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    #todo-due-input,
+    .edit-due-input {
+      color-scheme: dark;
+    }
+  }
+
+  #todo-form button {
+    flex: none;
+    padding: 8px 16px;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background-color 0.15s ease;
+    margin-left: auto;
+  }
+
+  #todo-form button:hover {
+    background: var(--accent-hover);
+  }
+
+  @media (max-width: 480px) {
+    .form-row {
+      flex-wrap: wrap;
+    }
+
+    #todo-category-select,
+    #todo-due-input {
+      flex: 1;
+      min-width: 130px;
+    }
+
+    #todo-form button {
+      margin-left: 0;
+      flex: none;
+    }
+  }
+
+  /* 할 일 목록 */
+  #todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+
+  #todo-list li {
+    border-bottom: 1px solid var(--border);
+  }
+
+  #todo-list li:last-child {
+    border-bottom: none;
+  }
+
+  #empty-state {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    border-left: none !important;
+  }
+
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .todo-item.editing {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #todo-list li[data-category="업무"] { border-left: 3px solid var(--cat-work); }
+  #todo-list li[data-category="개인"] { border-left: 3px solid var(--cat-personal); }
+  #todo-list li[data-category="기타"] { border-left: 3px solid var(--cat-other); }
+
+  #todo-list li:not(#empty-state):hover {
+    background: var(--surface-sunken);
+  }
+
+  #todo-title-input.input-error,
+  .edit-title-input.input-error {
+    outline: 2px solid var(--danger);
+    outline-offset: -1px;
+  }
+
+  .todo-checkbox {
+    flex: none;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 19px;
+    height: 19px;
+    border: 2px solid var(--border-strong);
+    border-radius: 5px;
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+    background: var(--surface);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .todo-checkbox::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid var(--accent-contrast);
+    border-bottom: 2px solid var(--accent-contrast);
+    transform: rotate(-45deg) translateY(-1px);
+    opacity: 0;
+  }
+
+  .todo-checkbox:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .todo-checkbox:checked::after {
+    opacity: 1;
+  }
+
+  .todo-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    cursor: pointer;
+    overflow-wrap: break-word;
+  }
+
+  .todo-title.completed {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .todo-category {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+
+  #todo-list li[data-category="업무"] .todo-category { color: var(--cat-work); background: var(--cat-work-bg); }
+  #todo-list li[data-category="개인"] .todo-category { color: var(--cat-personal); background: var(--cat-personal-bg); }
+  #todo-list li[data-category="기타"] .todo-category { color: var(--cat-other); background: var(--cat-other-bg); }
+
+  .item-actions {
+    flex: none;
+    display: flex;
+    gap: 4px;
+  }
+
+  .item-actions button {
+    font-size: 12px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .item-actions button:hover {
+    background: var(--surface-sunken);
+    color: var(--text);
+  }
+
+  .edit-title-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .edit-category-select,
+  .edit-due-input {
+    flex: none;
+    padding: 7px 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .edit-row-secondary {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .todo-due {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .todo-due.overdue {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  @media (max-width: 420px) {
+    .todo-item {
+      flex-wrap: wrap;
+    }
+
+    .item-actions {
+      margin-left: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <h1>할 일 관리</h1>
+    <p class="subtitle">오늘 할 일을 정리하고 진행 상황을 확인하세요.</p>
+  </header>
+
+  <div id="storage-error" role="alert" hidden></div>
+
+  <section id="progress-summary">
+    <p id="progress-text">완료 0 / 전체 0 (0%)</p>
+    <div id="progress-bar-track">
+      <div id="progress-bar-fill"></div>
+    </div>
+  </section>
+
+  <section id="category-filter">
+    <button type="button" class="filter-btn active" data-category="전체">전체</button>
+    <button type="button" class="filter-btn" data-category="업무">업무</button>
+    <button type="button" class="filter-btn" data-category="개인">개인</button>
+    <button type="button" class="filter-btn" data-category="기타">기타</button>
+  </section>
+
+  <section>
+    <form id="todo-form">
+      <input type="text" id="todo-title-input" placeholder="할 일을 입력하세요" autocomplete="off">
+      <p id="category-hint" hidden></p>
+      <div class="form-row">
+        <select id="todo-category-select" aria-label="카테고리 선택">
+          <option value="업무">업무</option>
+          <option value="개인">개인</option>
+          <option value="기타" selected>기타</option>
+        </select>
+        <input type="datetime-local" id="todo-due-input" aria-label="마감 날짜 및 시간">
+        <button type="submit">추가</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <ul id="todo-list"></ul>
+  </section>
+
+<script>
+  const STORAGE_KEY = "todos";
+  const CATEGORIES = ["업무", "개인", "기타"];
+
+  const CATEGORY_KEYWORDS = {
+    "업무": ["회의", "보고서", "프로젝트", "미팅", "발표", "계약", "출장", "이메일", "기획", "제출", "클라이언트"],
+    "개인": ["가족", "친구", "병원", "운동", "쇼핑", "생일", "여행", "취미", "약속", "데이트", "공부", "독서", "청소", "빨래"]
+  };
+
+  let currentFilter = "전체";
+  let editingId = null;
+  let categoryManuallySet = false;
+
+  function suggestCategory(title) {
+    for (const cat of Object.keys(CATEGORY_KEYWORDS)) {
+      if (CATEGORY_KEYWORDS[cat].some(function (kw) { return title.includes(kw); })) {
+        return cat;
+      }
+    }
+    return null;
+  }
+
+  function loadTodos() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function persistTodos(todos) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      hideStorageError();
+    } catch {
+      showStorageError();
+    }
+  }
+
+  function showStorageError() {
+    const el = document.getElementById("storage-error");
+    el.textContent = "저장에 실패했습니다. 브라우저 저장 공간을 확인해주세요.";
+    el.hidden = false;
+  }
+
+  function hideStorageError() {
+    document.getElementById("storage-error").hidden = true;
+  }
+
+  function genId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function addTodo(title, category, dueAt) {
+    const trimmed = title.trim();
+    if (!trimmed) return false;
+    const todos = loadTodos();
+    const now = Date.now();
+    todos.push({
+      id: genId(),
+      title: trimmed,
+      category: category || "기타",
+      dueAt: dueAt || null,
+      completed: false,
+      createdAt: now,
+      updatedAt: now
+    });
+    persistTodos(todos);
+    render();
+    return true;
+  }
+
+  function formatDue(dueAt) {
+    if (!dueAt) return null;
+    const d = new Date(dueAt);
+    if (isNaN(d.getTime())) return null;
+    const hours = String(d.getHours()).padStart(2, "0");
+    const minutes = String(d.getMinutes()).padStart(2, "0");
+    return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + hours + ":" + minutes;
+  }
+
+  function isOverdue(todo) {
+    if (!todo.dueAt || todo.completed) return false;
+    const d = new Date(todo.dueAt);
+    return !isNaN(d.getTime()) && d.getTime() < Date.now();
+  }
+
+  function flagInputError(el) {
+    el.classList.add("input-error");
+    el.focus();
+    window.setTimeout(function () { el.classList.remove("input-error"); }, 400);
+  }
+
+  function updateTodo(id, changes) {
+    const todos = loadTodos();
+    const todo = todos.find(function (t) { return t.id === id; });
+    if (!todo) return;
+    if (typeof changes.title === "string") {
+      const trimmed = changes.title.trim();
+      if (!trimmed) return;
+      todo.title = trimmed;
+    }
+    if (changes.category) todo.category = changes.category;
+    if (typeof changes.dueAt !== "undefined") todo.dueAt = changes.dueAt || null;
+    todo.updatedAt = Date.now();
+    persistTodos(todos);
+  }
+
+  function deleteTodo(id) {
+    const todos = loadTodos().filter(function (t) { return t.id !== id; });
+    persistTodos(todos);
+  }
+
+  function toggleCompleted(id) {
+    const todos = loadTodos();
+    const todo = todos.find(function (t) { return t.id === id; });
+    if (!todo) return;
+    todo.completed = !todo.completed;
+    todo.updatedAt = Date.now();
+    persistTodos(todos);
+    render();
+  }
+
+  function computeProgress(todos) {
+    const total = todos.length;
+    const completed = todos.filter(function (t) { return t.completed; }).length;
+    const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+    return { total: total, completed: completed, percent: percent };
+  }
+
+  function renderProgress(todos) {
+    const overall = computeProgress(todos);
+    document.getElementById("progress-text").innerHTML =
+      "완료 <strong>" + overall.completed + "</strong> / 전체 <strong>" + overall.total + "</strong> (" + overall.percent + "%)";
+    document.getElementById("progress-bar-fill").style.width = overall.percent + "%";
+  }
+
+  function renderFilterCounts(todos) {
+    document.querySelectorAll(".filter-btn").forEach(function (btn) {
+      const category = btn.dataset.category;
+      const scoped = category === "전체" ? todos : todos.filter(function (t) { return t.category === category; });
+      const progress = computeProgress(scoped);
+      btn.textContent = category + " (" + progress.completed + "/" + progress.total + ")";
+    });
+  }
+
+  function createViewItem(todo) {
+    const li = document.createElement("li");
+    li.dataset.id = todo.id;
+    li.dataset.category = todo.category;
+
+    const row = document.createElement("div");
+    row.className = "todo-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "todo-checkbox";
+    checkbox.checked = todo.completed;
+    checkbox.setAttribute("aria-label", "완료 체크");
+    checkbox.addEventListener("change", function () { toggleCompleted(todo.id); });
+
+    const title = document.createElement("span");
+    title.className = "todo-title" + (todo.completed ? " completed" : "");
+    title.textContent = todo.title;
+    title.tabIndex = 0;
+    title.setAttribute("role", "button");
+    title.setAttribute("aria-label", "수정: " + todo.title);
+    title.addEventListener("click", function () { startEdit(todo.id); });
+    title.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") startEdit(todo.id);
+    });
+
+    const category = document.createElement("span");
+    category.className = "todo-category";
+    category.textContent = todo.category;
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.textContent = "수정";
+    editBtn.addEventListener("click", function () { startEdit(todo.id); });
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.textContent = "삭제";
+    deleteBtn.addEventListener("click", function () {
+      if (window.confirm("\"" + todo.title + "\" 항목을 삭제할까요?")) {
+        deleteTodo(todo.id);
+        render();
+      }
+    });
+
+    actions.appendChild(editBtn);
+    actions.appendChild(deleteBtn);
+
+    row.appendChild(checkbox);
+    row.appendChild(title);
+
+    const formattedDue = formatDue(todo.dueAt);
+    if (formattedDue) {
+      const dueBadge = document.createElement("span");
+      dueBadge.className = "todo-due" + (isOverdue(todo) ? " overdue" : "");
+      dueBadge.textContent = "마감 " + formattedDue + (isOverdue(todo) ? " (지남)" : "");
+      row.appendChild(dueBadge);
+    }
+
+    row.appendChild(category);
+    row.appendChild(actions);
+    li.appendChild(row);
+    return li;
+  }
+
+  function createEditItem(todo) {
+    const li = document.createElement("li");
+    li.dataset.id = todo.id;
+    li.dataset.category = todo.category;
+
+    const wrap = document.createElement("div");
+    wrap.className = "todo-item editing";
+
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "edit-title-input";
+    titleInput.value = todo.title;
+    titleInput.setAttribute("aria-label", "할 일 제목 수정");
+
+    const secondaryRow = document.createElement("div");
+    secondaryRow.className = "edit-row-secondary";
+
+    const categorySelect = document.createElement("select");
+    categorySelect.className = "edit-category-select";
+    categorySelect.setAttribute("aria-label", "카테고리 선택");
+    CATEGORIES.forEach(function (cat) {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      if (cat === todo.category) opt.selected = true;
+      categorySelect.appendChild(opt);
+    });
+
+    const dueInput = document.createElement("input");
+    dueInput.type = "datetime-local";
+    dueInput.className = "edit-due-input";
+    dueInput.value = todo.dueAt || "";
+    dueInput.setAttribute("aria-label", "마감 날짜 및 시간");
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.textContent = "저장";
+    saveBtn.addEventListener("click", function () {
+      if (!commitEdit(todo.id, titleInput.value, categorySelect.value, dueInput.value)) flagInputError(titleInput);
+    });
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = "취소";
+    cancelBtn.addEventListener("click", function () { cancelEdit(); });
+
+    titleInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        if (!commitEdit(todo.id, titleInput.value, categorySelect.value, dueInput.value)) flagInputError(titleInput);
+      }
+      if (e.key === "Escape") cancelEdit();
+    });
+
+    actions.appendChild(saveBtn);
+    actions.appendChild(cancelBtn);
+
+    secondaryRow.appendChild(categorySelect);
+    secondaryRow.appendChild(dueInput);
+    secondaryRow.appendChild(actions);
+
+    wrap.appendChild(titleInput);
+    wrap.appendChild(secondaryRow);
+    li.appendChild(wrap);
+    return li;
+  }
+
+  function startEdit(id) {
+    editingId = id;
+    render();
+    const input = document.querySelector('.edit-title-input');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  function commitEdit(id, title, category, dueAt) {
+    const trimmed = title.trim();
+    if (!trimmed) return false;
+    updateTodo(id, { title: trimmed, category: category, dueAt: dueAt || null });
+    editingId = null;
+    render();
+    return true;
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    render();
+  }
+
+  function render() {
+    const todos = loadTodos();
+    renderProgress(todos);
+    renderFilterCounts(todos);
+
+    const filtered = currentFilter === "전체"
+      ? todos
+      : todos.filter(function (t) { return t.category === currentFilter; });
+
+    const listEl = document.getElementById("todo-list");
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+      const emptyEl = document.createElement("li");
+      emptyEl.id = "empty-state";
+      emptyEl.textContent = todos.length === 0
+        ? "할 일이 없습니다. 새로운 할 일을 추가해보세요."
+        : "\"" + currentFilter + "\" 카테고리에 해당하는 할 일이 없습니다.";
+      listEl.appendChild(emptyEl);
+      return;
+    }
+
+    filtered.forEach(function (todo) {
+      const item = todo.id === editingId ? createEditItem(todo) : createViewItem(todo);
+      listEl.appendChild(item);
+    });
+  }
+
+  document.getElementById("todo-category-select").addEventListener("change", function () {
+    categoryManuallySet = true;
+  });
+
+  document.getElementById("todo-title-input").addEventListener("input", function () {
+    const hint = document.getElementById("category-hint");
+    if (categoryManuallySet) {
+      hint.hidden = true;
+      return;
+    }
+    const suggestion = suggestCategory(this.value.trim());
+    if (suggestion) {
+      document.getElementById("todo-category-select").value = suggestion;
+      hint.textContent = "키워드로 \"" + suggestion + "\" 카테고리가 자동 선택되었습니다.";
+      hint.hidden = false;
+    } else {
+      hint.hidden = true;
+    }
+  });
+
+  document.getElementById("todo-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const titleInput = document.getElementById("todo-title-input");
+    const categorySelect = document.getElementById("todo-category-select");
+    const dueInput = document.getElementById("todo-due-input");
+    if (!addTodo(titleInput.value, categorySelect.value, dueInput.value)) {
+      flagInputError(titleInput);
+      return;
+    }
+    titleInput.value = "";
+    dueInput.value = "";
+    categoryManuallySet = false;
+    document.getElementById("category-hint").hidden = true;
+    titleInput.focus();
+  });
+
+  document.querySelectorAll(".filter-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      currentFilter = btn.dataset.category;
+      document.querySelectorAll(".filter-btn").forEach(function (b) {
+        b.classList.remove("active");
+      });
+      btn.classList.add("active");
+      editingId = null;
+      render();
+    });
+  });
+
+  render();
+</script>
+
+</body>
+</html>
